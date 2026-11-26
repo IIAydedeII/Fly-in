@@ -1,0 +1,18 @@
+[project]
+name = "Fly-in"
+version = "0.1.0"
+description = "Drones are interesting"
+authors = [
+    { name = "Ahmet Yasin Dede", email = "ahmetyasindd@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.13.4",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.3.0",
+    "mypy>=2.2.0",
+    "pylint>=4.1.3",
+]
