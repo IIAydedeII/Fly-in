@@ -1,5 +1,10 @@
+import sys
+from . import parse
+
+
 def main():
-    pass
+    file_path = sys.argv[1]
+    parse.parse_map(file_path)
 
 
 if __name__ == "__main__":
