@@ -8,8 +8,8 @@ class ParseError(Exception):
 
 def parse_map(file_path: str):
     nb_drones = 0
-    start_hub: Hub
-    end_hub: Hub
+    start_hub: Hub | None = None
+    end_hub: Hub | None = None
     hubs: list[Hub] = []
     connections: list[Connection] = []
     try:
@@ -26,8 +26,8 @@ def parse_map(file_path: str):
                     nb_drones = match.group("nb")
 
                 match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)  (?P<meta>\[.\])",
-                    r"hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)",
+                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
+                    r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
                     line,
                 )
                 if match:
@@ -40,8 +40,8 @@ def parse_map(file_path: str):
                     )
 
                 match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)  (?P<meta>\[.\])",
-                    r"start_hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)",
+                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
+                    r"start_hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
                     line,
                 )
                 if match:
@@ -52,8 +52,8 @@ def parse_map(file_path: str):
                     )
 
                 match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)  (?P<meta>\[.\])",
-                    r"end_hub: (?P<name>[^-\s]+) (?P<x>\d+) (?P<y>\d+)",
+                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
+                    r"end_hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
                     line,
                 )
                 if match:
