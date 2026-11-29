@@ -19,7 +19,7 @@ class Hub(BaseModel):
     name: str = Field(min_length=1)
     x: int
     y: int
-    metadata: HubMetadata = Field(default=HubMetadata())
+    metadata: HubMetadata = Field(default_factory=HubMetadata)
 
 
 class ConnectionMetadata(BaseModel):
@@ -29,7 +29,7 @@ class ConnectionMetadata(BaseModel):
 class Connection(BaseModel):
     name1: Hub
     name2: Hub
-    metadata: ConnectionMetadata = Field(default=ConnectionMetadata())
+    metadata: ConnectionMetadata = Field(default_factory=ConnectionMetadata)
 
 
 class Map(BaseModel):

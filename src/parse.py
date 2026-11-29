@@ -24,50 +24,57 @@ def parse_map(file_path: str):
                         raise ParseError("nb_drones")
                     nb_drones = int(match.group("nb"))
 
-                match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
-                    r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
-                    line,
+                pattern = (
+                    r"hub: (?P<name>[^-\s]+) "
+                    r"(?P<x>-?\d+) "
+                    r"(?P<y>-?\d+)"
+                    r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
                 )
+                match = re.match(pattern, line)
                 if match:
-                    hubs.append(
-                        Hub(
-                            name=match.group("name"),
-                            x=match.group("x"),
-                            y=match.group("y"),
-                        )
+                    data = match.groupdict()
+                    data["metadata"] = dict(
+                        re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
                     )
+                    hubs.append(Hub(**data))
 
-                match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
-                    r"start_hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
-                    line,
+                pattern = (
+                    r"start_hub: (?P<name>[^-\s]+) "
+                    r"(?P<x>-?\d+) "
+                    r"(?P<y>-?\d+)"
+                    r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
                 )
+                match = re.match(pattern, line)
                 if match:
-                    start_hub = Hub(
-                        name=match.group("name"),
-                        x=match.group("x"),
-                        y=match.group("y"),
+                    data = match.groupdict()
+                    data["metadata"] = dict(
+                        re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
                     )
+                    start_hub = Hub(**data)
 
-                match = re.match(
-                    # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
-                    r"end_hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)",
-                    line,
+                pattern = (
+                    r"end_hub: (?P<name>[^-\s]+) "
+                    r"(?P<x>-?\d+) "
+                    r"(?P<y>-?\d+)"
+                    r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
                 )
+                match = re.match(pattern, line)
                 if match:
-                    end_hub = Hub(
-                        name=match.group("name"),
-                        x=match.group("x"),
-                        y=match.group("y"),
+                    data = match.groupdict()
+                    data["metadata"] = dict(
+                        re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
                     )
+                    end_hub = Hub(**data)
 
-                match = re.match(
-                    r"connection: (?P<hub1>[^-\s]+)-(?P<hub2>[^-\s]+)",
-                    line,
+                pattern = (
+                    r"connection: (?P<name1>[^-\s]+)-(?P<name2>[^-\s]+)"
+                    r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
                 )
+                match = re.match(pattern, line)
 
                 if match:
+                    data = match.groupdict()
+
                     hubs_defined = {h.name: h for h in hubs}
                     if start_hub:
                         hubs_defined.update({start_hub.name: start_hub})
@@ -79,29 +86,36 @@ def parse_map(file_path: str):
                     #     if not hub:
                     #         raise ParseError("No such hub defined")
 
-                    hub1 = hubs_defined.get(match.group("hub1"))
-                    hub2 = hubs_defined.get(match.group("hub2"))
+                    hub1 = hubs_defined.get(data["name1"])
+                    hub2 = hubs_defined.get(data["name2"])
 
                     if not hub1:
-                        raise ParseError(
-                            "No such hub defined:", match.group("hub1")
-                        )
+                        raise ParseError("No such hub defined:", data["name1"])
                     if not hub2:
-                        raise ParseError(
-                            "No such hub defined:", match.group("hub2")
-                        )
+                        raise ParseError("No such hub defined:", data["name2"])
 
-                    connections.append(Connection(name1=hub1, name2=hub2))
+                    data["name1"] = hub1
+                    data["name2"] = hub2
+
+                    data["metadata"] = dict(
+                        re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
+                    )
+
+                    connections.append(Connection(**data))
 
             print()
             print("nb_drones:", nb_drones)
             print()
-            print("start_hub:", start_hub)
+            print("start_hub:", start_hub, sep="\n")
             print()
-            print("end_hub:", end_hub)
+            print("end_hub:", end_hub, sep="\n")
             print()
-            print("hubs:", hubs)
+            print("hubs:", "\n\n".join([str(h) for h in hubs]), sep="\n")
             print()
-            print("connections:", connections)
+            print(
+                "connections:",
+                "\n\n".join([str(c) for c in connections]),
+                sep="\n",
+            )
     except OSError as e:
         print("Error:", e)
