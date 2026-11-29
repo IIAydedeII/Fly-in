@@ -14,16 +14,15 @@ def parse_map(file_path: str):
     connections: list[Connection] = []
     try:
         with open(file_path, encoding="utf-8") as f:
-            for i, line in enumerate(f):
-                if line.startswith("#"):
+            for line in f:
+                if line.startswith("#") or line.isspace():
                     continue
-                print(line)
 
-                if i == 0:
+                if nb_drones == 0:
                     match = re.match(r"nb_drones: (?P<nb>\d+)", line)
                     if match is None:
                         raise ParseError("nb_drones")
-                    nb_drones = match.group("nb")
+                    nb_drones = int(match.group("nb"))
 
                 match = re.match(
                     # r"hub: (?P<name>[^-\s]+) (?P<x>-?\d+) (?P<y>-?\d+)  (?P<meta>\[.\])",
