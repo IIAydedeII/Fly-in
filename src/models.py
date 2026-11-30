@@ -102,6 +102,15 @@ class Map(BaseModel):
     )
 
     @classmethod
+    def _parse_nb_drones(cls, line: str) -> int | None:
+        match = cls.NB_DRONES_PATTERN.fullmatch(line)
+
+        if not match:
+            return None
+
+        return int(match.group("nb"))
+
+    @classmethod
     def from_file(cls, file_path: str) -> "Map":
         nb_drones = None
         start_hub = None
@@ -118,12 +127,11 @@ class Map(BaseModel):
                         continue
 
                     if nb_drones is None:
-                        match = cls.NB_DRONES_PATTERN.fullmatch(line)
+                        nb_drones = cls._parse_nb_drones(line)
 
-                        if not match:
+                        if not nb_drones:
                             raise ParseError("nb_drones")
 
-                        nb_drones = int(match.group("nb"))
                         continue
 
                     parsed_hub = Hub.parse(line)
