@@ -15,6 +15,12 @@ class Zone(str, Enum):
     PRIORITY = "priority"
 
 
+class HubType(str, Enum):
+    HUB = "hub"
+    START_HUB = "start_hub"
+    END_HUB = "end_hub"
+
+
 class HubMetadata(BaseModel):
     zone: Zone = Field(default=Zone.NORMAL)
     color: str | None = Field(default=None)
@@ -28,7 +34,7 @@ class Hub(BaseModel):
     metadata: HubMetadata = Field(default_factory=HubMetadata)
 
     PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"(?P<type>hub|start_hub|end_hub): "
+        rf"(?P<type>{"|".join(list(HubType))}): "
         r"(?P<name>[^-\s]+) "
         r"(?P<x>-?\d+) "
         r"(?P<y>-?\d+)"
@@ -36,14 +42,14 @@ class Hub(BaseModel):
     )
 
     @classmethod
-    def parse(cls, line: str) -> tuple[str, "Hub"] | None:
+    def parse(cls, line: str) -> tuple[HubType, "Hub"] | None:
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
             return None
 
         data = match.groupdict()
-        hub_type = data.pop("type")
+        hub_type = HubType(data.pop("type"))
         data["metadata"] = dict(
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
         )
@@ -66,22 +72,24 @@ class Connection(BaseModel):
     )
 
     @classmethod
-    def parse(cls, line: str, hubs: dict[str, Hub]) -> "Connection | None":
+    def parse(cls, line: str, hubs: list[Hub]) -> "Connection | None":
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
             return None
+
+        hub_names = {hub.name: hub for hub in hubs}
 
         data = match.groupdict()
 
         name1, name2 = data["name1"], data["name2"]
 
         for name in (name1, name2):
-            if name not in hubs:
+            if name not in hub_names:
                 raise ParseError("No such hub defined:", name)
 
-        data["name1"] = hubs[name1]
-        data["name2"] = hubs[name2]
+        data["name1"] = hub_names[name1]
+        data["name2"] = hub_names[name2]
 
         data["metadata"] = dict(
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
@@ -139,22 +147,19 @@ class Map(BaseModel):
                     if parsed_hub:
                         hub_type, hub = parsed_hub
 
-                        if hub_type == "hub":
-                            hubs.append(hub)
-                        elif hub_type == "start_hub":
-                            start_hub = hub
-                        elif hub_type == "end_hub":
-                            end_hub = hub
+                        match hub_type:
+                            case HubType.START_HUB:
+                                start_hub = hub
+                            case HubType.END_HUB:
+                                end_hub = hub
+                            case HubType.HUB:
+                                hubs.append(hub)
 
                         continue
 
-                    hubs_defined = {hub.name: hub for hub in hubs}
-
-                    if start_hub:
-                        hubs_defined[start_hub.name] = start_hub
-
-                    if end_hub:
-                        hubs_defined[end_hub.name] = end_hub
+                    hubs_defined = list(hubs) + [
+                        hub for hub in (start_hub, end_hub) if hub
+                    ]
 
                     connection = Connection.parse(line, hubs_defined)
 
