@@ -21,6 +21,15 @@ class HubType(str, Enum):
     END_HUB = "end_hub"
 
 
+class RegexBuilder:
+    def __init__(self, patterns: list[str], separator: str = r"\s+"):
+        self._pattern = re.compile(separator.join(patterns))
+
+    @property
+    def pattern(self) -> re.Pattern[str]:
+        return self._pattern
+
+
 class HubMetadata(BaseModel):
     zone: Zone = Field(default=Zone.NORMAL)
     color: str | None = Field(default=None)
@@ -33,17 +42,15 @@ class Hub(BaseModel):
     y: int
     metadata: HubMetadata = Field(default_factory=HubMetadata)
 
-    PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"\s+".join(
-            [
-                rf"(?P<type>{"|".join(list(HubType))}):",
-                r"(?P<name>[^-\s]+)",
-                r"(?P<x>-?\d+)",
-                r"(?P<y>-?\d+)",
-                r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
-            ]
-        )
-    )
+    PATTERN: ClassVar = RegexBuilder(
+        [
+            rf"(?P<type>{"|".join(list(HubType))}):",
+            r"(?P<name>[^-\s]+)",
+            r"(?P<x>-?\d+)",
+            r"(?P<y>-?\d+)",
+            r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
+        ]
+    ).pattern
 
     @classmethod
     def parse(cls, line: str) -> tuple[HubType, "Hub"] | None:
@@ -70,14 +77,12 @@ class Connection(BaseModel):
     name2: Hub
     metadata: ConnectionMetadata = Field(default_factory=ConnectionMetadata)
 
-    PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"\s+".join(
-            [
-                r"connection: (?P<name1>[^-\s]+)-(?P<name2>[^-\s]+)",
-                r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
-            ]
-        )
-    )
+    PATTERN: ClassVar = RegexBuilder(
+        [
+            r"connection: (?P<name1>[^-\s]+)-(?P<name2>[^-\s]+)",
+            r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
+        ]
+    ).pattern
 
     @classmethod
     def parse(cls, line: str, hubs: list[Hub]) -> "Connection | None":
@@ -113,9 +118,9 @@ class Map(BaseModel):
     hubs: list[Hub]
     connections: list[Connection]
 
-    NB_DRONES_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"\s+".join([r"nb_drones:", r"(?P<nb>\d+)"])
-    )
+    NB_DRONES_PATTERN: ClassVar = RegexBuilder(
+        [r"nb_drones:", r"(?P<nb>\d+)"]
+    ).pattern
 
     @classmethod
     def _parse_nb_drones(cls, line: str) -> int | None:
