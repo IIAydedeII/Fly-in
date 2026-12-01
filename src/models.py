@@ -34,11 +34,15 @@ class Hub(BaseModel):
     metadata: HubMetadata = Field(default_factory=HubMetadata)
 
     PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        rf"(?P<type>{"|".join(list(HubType))}): "
-        r"(?P<name>[^-\s]+) "
-        r"(?P<x>-?\d+) "
-        r"(?P<y>-?\d+)"
-        r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
+        r"\s+".join(
+            [
+                rf"(?P<type>{"|".join(list(HubType))}):",
+                r"(?P<name>[^-\s]+)",
+                r"(?P<x>-?\d+)",
+                r"(?P<y>-?\d+)",
+                r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
+            ]
+        )
     )
 
     @classmethod
@@ -67,8 +71,12 @@ class Connection(BaseModel):
     metadata: ConnectionMetadata = Field(default_factory=ConnectionMetadata)
 
     PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"connection: (?P<name1>[^-\s]+)-(?P<name2>[^-\s]+)"
-        r"(?P<metadata>\s+\[(?:\w+=\w+\s*)+\])?"
+        r"\s+".join(
+            [
+                r"connection: (?P<name1>[^-\s]+)-(?P<name2>[^-\s]+)",
+                r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
+            ]
+        )
     )
 
     @classmethod
@@ -106,7 +114,7 @@ class Map(BaseModel):
     connections: list[Connection]
 
     NB_DRONES_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"nb_drones: (?P<nb>\d+)"
+        r"\s+".join([r"nb_drones:", r"(?P<nb>\d+)"])
     )
 
     @classmethod
