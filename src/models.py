@@ -1,3 +1,4 @@
+from __future__ import annotations
 import re
 from enum import Enum
 from typing import ClassVar
@@ -57,7 +58,7 @@ class Hub(BaseModel):
     ).pattern
 
     @classmethod
-    def parse(cls, line: str) -> tuple[HubType, "Hub"] | None:
+    def parse(cls, line: str) -> tuple[HubType, Hub] | None:
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
@@ -69,7 +70,7 @@ class Hub(BaseModel):
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
         )
 
-        return hub_type, cls(**data)
+        return hub_type, cls(**data)  # type: ignore [arg-type]
 
 
 class ConnectionMetadata(BaseModel):
@@ -92,7 +93,7 @@ class Connection(BaseModel):
         ]
     ).pattern
 
-    def __eq__(self, other: object):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, Connection):
             return NotImplemented
 
@@ -100,17 +101,17 @@ class Connection(BaseModel):
             (other.hub1, other.hub2)
         )
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(frozenset((self.hub1, self.hub2)))
 
     @model_validator(mode="after")
-    def validate_connection(self):
+    def validate_connection(self) -> Connection:
         if self.hub1 == self.hub2:
             raise ValueError("A hub cannot connect to itself")
         return self
 
     @classmethod
-    def parse(cls, line: str, hubs: dict[str, Hub]) -> "Connection | None":
+    def parse(cls, line: str, hubs: dict[str, Hub]) -> Connection | None:
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
@@ -131,7 +132,7 @@ class Connection(BaseModel):
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
         )
 
-        return cls(**data)
+        return cls(**data)  # type: ignore [arg-type]
 
 
 class Map(BaseModel):
@@ -155,7 +156,7 @@ class Map(BaseModel):
         return int(match.group("nb"))
 
     @classmethod
-    def from_file(cls, file_path: str) -> "Map":
+    def from_file(cls, file_path: str) -> Map:
         nb_drones = None
         start_hub = None
         end_hub = None
@@ -173,7 +174,7 @@ class Map(BaseModel):
                     if nb_drones is None:
                         nb_drones = cls._parse_nb_drones(line)
 
-                        if not nb_drones:
+                        if nb_drones is None:
                             raise ParseError("nb_drones")
 
                         continue
@@ -205,6 +206,10 @@ class Map(BaseModel):
                             raise ParseError("Duplicate connection")
 
                         connections.append(connection)
+
+                        continue
+
+                    raise ParseError("Useless line")
 
                 if start_hub is None:
                     raise ParseError("Missing start_hub")
