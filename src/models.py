@@ -1,7 +1,7 @@
 import re
 from enum import Enum
 from typing import ClassVar
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 
 class ParseError(Exception):
@@ -31,12 +31,16 @@ class RegexBuilder:
 
 
 class HubMetadata(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     zone: Zone = Field(default=Zone.NORMAL)
     color: str | None = Field(default=None)
     max_drones: int = Field(default=1, ge=1)
 
 
 class Hub(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     name: str = Field(min_length=1)
     x: int
     y: int
@@ -69,12 +73,16 @@ class Hub(BaseModel):
 
 
 class ConnectionMetadata(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     max_link_capacity: int = Field(default=1, ge=1)
 
 
 class Connection(BaseModel):
-    name1: Hub
-    name2: Hub
+    model_config = ConfigDict(frozen=True)
+
+    hub1: Hub
+    hub2: Hub
     metadata: ConnectionMetadata = Field(default_factory=ConnectionMetadata)
 
     PATTERN: ClassVar = RegexBuilder(
@@ -83,6 +91,23 @@ class Connection(BaseModel):
             r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
         ]
     ).pattern
+
+    def __eq__(self, other: object):
+        if not isinstance(other, Connection):
+            return NotImplemented
+
+        return frozenset((self.hub1, self.hub2)) == frozenset(
+            (other.hub1, other.hub2)
+        )
+
+    def __hash__(self):
+        return hash(frozenset((self.hub1, self.hub2)))
+
+    @model_validator(mode="after")
+    def validate_connection(self):
+        if self.hub1 == self.hub2:
+            raise ValueError("A hub cannot connect to itself")
+        return self
 
     @classmethod
     def parse(cls, line: str, hubs: dict[str, Hub]) -> "Connection | None":
@@ -99,8 +124,8 @@ class Connection(BaseModel):
             if name not in hubs:
                 raise ParseError("No such hub defined:", name)
 
-        data["name1"] = hubs[name1]
-        data["name2"] = hubs[name2]
+        data["hub1"] = hubs[name1]
+        data["hub2"] = hubs[name2]
 
         data["metadata"] = dict(
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
@@ -176,6 +201,9 @@ class Map(BaseModel):
                     connection = Connection.parse(line, hubs)
 
                     if connection:
+                        if connection in connections:
+                            raise ParseError("Duplicate connection")
+
                         connections.append(connection)
 
                 if start_hub is None:
