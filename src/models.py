@@ -85,24 +85,22 @@ class Connection(BaseModel):
     ).pattern
 
     @classmethod
-    def parse(cls, line: str, hubs: list[Hub]) -> "Connection | None":
+    def parse(cls, line: str, hubs: dict[str, Hub]) -> "Connection | None":
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
             return None
-
-        hub_names = {hub.name: hub for hub in hubs}
 
         data = match.groupdict()
 
         name1, name2 = data["name1"], data["name2"]
 
         for name in (name1, name2):
-            if name not in hub_names:
+            if name not in hubs:
                 raise ParseError("No such hub defined:", name)
 
-        data["name1"] = hub_names[name1]
-        data["name2"] = hub_names[name2]
+        data["name1"] = hubs[name1]
+        data["name2"] = hubs[name2]
 
         data["metadata"] = dict(
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
@@ -115,7 +113,7 @@ class Map(BaseModel):
     nb_drones: int = Field(ge=1)
     start_hub: Hub
     end_hub: Hub
-    hubs: list[Hub]
+    hubs: dict[str, Hub]
     connections: list[Connection]
 
     NB_DRONES_PATTERN: ClassVar = RegexBuilder(
@@ -136,7 +134,7 @@ class Map(BaseModel):
         nb_drones = None
         start_hub = None
         end_hub = None
-        hubs: list[Hub] = []
+        hubs: dict[str, Hub] = {}
         connections: list[Connection] = []
 
         try:
@@ -165,16 +163,17 @@ class Map(BaseModel):
                                 start_hub = hub
                             case HubType.END_HUB:
                                 end_hub = hub
-                            case HubType.HUB:
-                                hubs.append(hub)
+                            case _:
+                                pass
+
+                        if hub.name in hubs:
+                            raise ParseError("Duplicate hub")
+
+                        hubs.update({hub.name: hub})
 
                         continue
 
-                    hubs_defined = list(hubs) + [
-                        hub for hub in (start_hub, end_hub) if hub
-                    ]
-
-                    connection = Connection.parse(line, hubs_defined)
+                    connection = Connection.parse(line, hubs)
 
                     if connection:
                         connections.append(connection)
