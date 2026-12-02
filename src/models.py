@@ -22,7 +22,7 @@ class HubType(str, Enum):
 
 
 class RegexBuilder:
-    def __init__(self, patterns: list[str], separator: str = r"\s+"):
+    def __init__(self, patterns: list[str], separator: str = r"(?:$|\s+)"):
         self._pattern = re.compile(separator.join(patterns))
 
     @property
