@@ -47,6 +47,15 @@ class Hub(BaseModel):
     y: int
     metadata: HubMetadata = Field(default_factory=HubMetadata)
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Hub):
+            return NotImplemented
+
+        return self.name == other.name
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
     PATTERN: ClassVar = RegexBuilder(
         [
             rf"(?P<type>{"|".join(list(HubType))}):",
@@ -139,8 +148,8 @@ class Map(BaseModel):
     nb_drones: int = Field(ge=1)
     start_hub: Hub
     end_hub: Hub
-    hubs: dict[str, Hub]
-    connections: list[Connection]
+    hubs: set[Hub]
+    connections: set[Connection]
 
     NB_DRONES_PATTERN: ClassVar = RegexBuilder(
         [r"nb_drones:", r"(?P<nb>\d+)"]
@@ -161,7 +170,7 @@ class Map(BaseModel):
         start_hub = None
         end_hub = None
         hubs: dict[str, Hub] = {}
-        connections: list[Connection] = []
+        connections: set[Connection] = set()
 
         try:
             with open(file_path, encoding="utf-8") as f:
@@ -205,7 +214,7 @@ class Map(BaseModel):
                         if connection in connections:
                             raise ParseError("Duplicate connection")
 
-                        connections.append(connection)
+                        connections.add(connection)
 
                         continue
 
@@ -224,6 +233,6 @@ class Map(BaseModel):
             nb_drones=nb_drones or 0,
             start_hub=start_hub,
             end_hub=end_hub,
-            hubs=hubs,
+            hubs=set(hubs.values()),
             connections=connections,
         )
