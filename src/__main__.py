@@ -4,12 +4,32 @@ from .models import Map
 
 def main() -> None:
     file_path = sys.argv[1]
-    # parse.parse_map(file_path)
     map_ = Map.from_file(file_path)
+    graph = map_.graph
+
     print()
-    print("nb_drones:", map_.nb_drones)
+    for hub, connections in graph.items():
+        neighbors = ", ".join(neighbor.name for neighbor in connections)
+        print(f"{hub.name:16}: {len(hub.drones) or "-"} -> {neighbors}")
+
+    visited = set()
+
+    hub = map_.start_hub
+    visited.add(hub)
+    connections = graph[hub]
+
+    for neighbor in connections:
+        if neighbor in visited:
+            continue
+
+        for _ in range(len(hub.drones)):
+            map_.transfer_drone(hub, neighbor)
+
     print()
-    print("start_hub:", map_.start_hub, sep="\n")
+    for hub, connections in graph.items():
+        neighbors = ", ".join(neighbor.name for neighbor in connections)
+        print(f"{hub.name:16}: {len(hub.drones) or "-"} -> {neighbors}")
+
     print()
     print("end_hub:", map_.end_hub, sep="\n")
     print()

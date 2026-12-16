@@ -1,11 +1,15 @@
 from __future__ import annotations
 import re
 from enum import Enum
-from typing import ClassVar
+from typing import ClassVar, AbstractSet
 from pydantic import BaseModel, Field, ConfigDict, model_validator, PrivateAttr
 
 
 class ParseError(Exception):
+    pass
+
+
+class Drone:
     pass
 
 
@@ -48,6 +52,8 @@ class Hub(BaseModel):
     y: int
     metadata: HubMetadata = Field(default_factory=HubMetadata)
 
+    _drones: set[Drone] = PrivateAttr(default_factory=set[Drone])
+
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Hub):
             return NotImplemented
@@ -66,6 +72,24 @@ class Hub(BaseModel):
             r"(?P<metadata>\[(?:\w+=\w+\s*)+\])?",
         ]
     ).pattern
+
+    @property
+    def drones(self) -> AbstractSet[Drone]:
+        return frozenset(self._drones)
+
+    def add_drone(self, candidate: Drone) -> None:
+        if (
+            self.hub_type == HubType.HUB
+            and len(self._drones) + 1 > self.metadata.max_drones
+        ):
+            raise ValueError("Max Capacity")
+        self._drones.add(candidate)
+
+    def get_drone(self) -> Drone:
+        return next(iter(self._drones))
+
+    def remove_drone(self, drone: Drone) -> None:
+        self._drones.remove(drone)
 
     @classmethod
     def parse(cls, line: str) -> Hub | None:
@@ -119,6 +143,16 @@ class Connection(BaseModel):
             raise ValueError("A hub cannot connect to itself")
         return self
 
+    def connects(self, hub: Hub) -> bool:
+        return hub == self.hub1 or hub == self.hub2
+
+    def get_other_hub(self, hub: Hub) -> Hub:
+        if hub == self.hub1:
+            return self.hub2
+        if hub == self.hub2:
+            return self.hub1
+        raise ValueError(f"Hub {hub.name} is not part of this connection")
+
     @classmethod
     def parse(cls, line: str, hubs: dict[str, Hub]) -> Connection | None:
         match = cls.PATTERN.fullmatch(line.strip())
@@ -144,6 +178,9 @@ class Connection(BaseModel):
         return cls(**data)  # type: ignore [arg-type]
 
 
+Graph = dict[Hub, dict[Hub, Connection]]
+
+
 class Map(BaseModel):
     nb_drones: int = Field(ge=1)
     start_hub: Hub
@@ -151,9 +188,58 @@ class Map(BaseModel):
     hubs: set[Hub]
     connections: set[Connection]
 
+    _graph: Graph = PrivateAttr(default_factory=Graph)
+
     NB_DRONES_PATTERN: ClassVar = RegexBuilder(
         [r"nb_drones:", r"(?P<nb>\d+)"]
     ).pattern
+
+    @model_validator(mode="after")
+    def _build_graph(self) -> Map:
+        graph: Graph = {hub: {} for hub in self.hubs}
+
+        for connection in self.connections:
+            h1, h2 = connection.hub1, connection.hub2
+
+            graph[h1][h2] = connection
+            graph[h2][h1] = connection
+
+        self._graph = graph
+        return self
+
+    @property
+    def graph(self) -> Graph:
+        return self._graph
+
+    def get_neighbors(self, hub: Hub) -> list[Hub]:
+        return list(self._graph[hub])
+
+    def get_connection(self, hub1: Hub, hub2: Hub) -> Connection | None:
+        return self._graph.get(hub1, {}).get(hub2)
+
+    def are_connected(self, hub1: Hub, hub2: Hub) -> bool:
+        return hub2 in self._graph.get(hub1, {})
+
+    def transfer_drone(self, source: Hub, destination: Hub) -> None:
+        connection = self.get_connection(source, destination)
+
+        if connection is None:
+            print("Hubs are not connected")
+
+        if not source.drones:
+            print("Source hub has no drones")
+
+        if len(destination.drones) >= destination.metadata.max_drones:
+            print("Destination hub is full")
+
+        drone = source.get_drone()
+
+        try:
+            destination.add_drone(drone)
+        except ValueError:
+            pass
+        else:
+            source.remove_drone(drone)
 
     @classmethod
     def _parse_nb_drones(cls, line: str) -> int | None:
@@ -226,6 +312,9 @@ class Map(BaseModel):
 
         except OSError as e:
             raise ParseError("File error") from e
+
+        for _ in range(nb_drones or 0):
+            start_hub.add_drone(Drone())
 
         return cls(
             nb_drones=nb_drones or 0,
