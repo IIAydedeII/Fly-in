@@ -2,7 +2,7 @@ from __future__ import annotations
 import re
 from enum import Enum
 from typing import ClassVar
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from pydantic import BaseModel, Field, ConfigDict, model_validator, PrivateAttr
 
 
 class ParseError(Exception):
@@ -42,6 +42,7 @@ class HubMetadata(BaseModel):
 class Hub(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    hub_type: HubType = Field(default_factory=HubType)
     name: str = Field(min_length=1)
     x: int
     y: int
@@ -58,7 +59,7 @@ class Hub(BaseModel):
 
     PATTERN: ClassVar = RegexBuilder(
         [
-            rf"(?P<type>{"|".join(list(HubType))}):",
+            rf"(?P<hub_type>{"|".join(list(HubType))}):",
             r"(?P<name>[^-\s]+)",
             r"(?P<x>-?\d+)",
             r"(?P<y>-?\d+)",
@@ -67,19 +68,18 @@ class Hub(BaseModel):
     ).pattern
 
     @classmethod
-    def parse(cls, line: str) -> tuple[HubType, Hub] | None:
+    def parse(cls, line: str) -> Hub | None:
         match = cls.PATTERN.fullmatch(line.strip())
 
         if not match:
             return None
 
         data = match.groupdict()
-        hub_type = HubType(data.pop("type"))
         data["metadata"] = dict(
             re.findall(r"(\w+)=(\w+)", data["metadata"] or "")
         )
 
-        return hub_type, cls(**data)  # type: ignore [arg-type]
+        return cls(**data)  # type: ignore [arg-type]
 
 
 class ConnectionMetadata(BaseModel):
@@ -188,12 +188,10 @@ class Map(BaseModel):
 
                         continue
 
-                    parsed_hub = Hub.parse(line)
+                    hub = Hub.parse(line)
 
-                    if parsed_hub:
-                        hub_type, hub = parsed_hub
-
-                        match hub_type:
+                    if hub:
+                        match hub.hub_type:
                             case HubType.START_HUB:
                                 start_hub = hub
                             case HubType.END_HUB:
