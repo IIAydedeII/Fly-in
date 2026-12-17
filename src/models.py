@@ -179,6 +179,7 @@ class Connection(BaseModel):
 
 
 Graph = dict[Hub, dict[Hub, Connection]]
+Costs = dict[Hub, int]
 
 
 class Map(BaseModel):
@@ -189,6 +190,7 @@ class Map(BaseModel):
     connections: set[Connection]
 
     _graph: Graph = PrivateAttr(default_factory=Graph)
+    _costs: Costs = PrivateAttr(default_factory=Costs)
 
     NB_DRONES_PATTERN: ClassVar = RegexBuilder(
         [r"nb_drones:", r"(?P<nb>\d+)"]
@@ -207,9 +209,40 @@ class Map(BaseModel):
         self._graph = graph
         return self
 
+    @model_validator(mode="after")
+    def _calculate_costs(self) -> Map:
+        self._costs = self._dijkstra()
+        return self
+
+    def _dijkstra(self) -> Costs:
+        costs: Costs = {self.start_hub: 0}
+        candidates: set[Hub] = set(costs)
+
+        while candidates:
+            hub = min(candidates, key=lambda c: costs.get(c, 0))
+            for n in self.get_neighbors(hub):
+                if n in costs:
+                    continue
+                match n.metadata.zone:
+                    case Zone.RESTRICTED:
+                        cost = 2
+                    case Zone.BLOCKED:
+                        break
+                    case _:
+                        cost = 1
+                costs.setdefault(n, costs.get(hub, 0) + cost)
+                candidates.add(n)
+            candidates.remove(hub)
+
+        return costs
+
     @property
     def graph(self) -> Graph:
         return self._graph
+
+    @property
+    def costs(self) -> Costs:
+        return self._costs
 
     def get_neighbors(self, hub: Hub) -> list[Hub]:
         return list(self._graph[hub])
